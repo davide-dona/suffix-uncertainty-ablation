@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[oc]
+.ruff_cache/
+.DS_Store
+
+# Stage outputs and Hydra run directories
+outputs/
+
+# Raw and preprocessed event logs
+data/
+
+# W&B local run cache
+wandb/
+
+# Disposable checks
+tmp/

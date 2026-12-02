@@ -1,0 +1,5 @@
+defaults:
+  - preprocess_schema
+  - _self_
+
+output_dir: ${hydra:runtime.output_dir}
