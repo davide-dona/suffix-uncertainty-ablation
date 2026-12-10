@@ -8,12 +8,16 @@ the library objects the configuration names, and calls the library. Logic lives 
 
 | Stage | Reads | Writes |
 | --- | --- | --- |
-| `preprocess.py` | A raw event log | Preprocessed splits |
-| `train.py` | Preprocessed splits | A checkpoint |
-| `evaluate.py` | Preprocessed splits and a checkpoint | Scores |
+| `train.py` | A pseval task's train and validation splits | A checkpoint |
+| `generate.py` | A checkpoint | `generations.parquet`, through `pseval.generate` |
+| `score.py` | `generations.parquet` | `scores.parquet`, through `pseval.score` |
+
+Generation and scoring are separate stages so a new pseval release can rescore old generations
+without drawing them again.
 
 Run a stage with `uv run python scripts/<stage>.py key=value ...`, and inspect its composed
-configuration with `--cfg job`.
+configuration with `--cfg job`. Never run training, full generation, or scoring locally; pseval's
+signature kernel runs on CUDA only.
 
 ## Contracts
 

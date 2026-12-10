@@ -14,7 +14,7 @@ The two switches of the [ablation grid](plan.md#ablation-grid) act in different 
 - **Epistemic** is a property of sampling only, because dropout is active in training in every
   cell. The `generate` stage chooses whether dropout masks are sampled or switched off.
 
-Hence one trained network serves two cells. For every dataset, backbone, and seed the grid needs
+Hence one trained network serves two cells. For every task, backbone, and seed the grid needs
 2 training runs, 4 generations, and 4 scorings.
 
 The time head is the same in all four cells: a Gaussian over the standardised inter-event time,
@@ -27,13 +27,13 @@ The aleatoric switch therefore acts on the activity distribution only.
 ```text
 config/
   train.yaml  generate.yaml  score.yaml
-  dataset/          _defaults.yaml, sepsis.yaml, bpic12.yaml, bpic17.yaml, bpic19.yaml
+  task/             _defaults.yaml, sepsis.yaml, bpic12.yaml, bpic17.yaml, bpic19.yaml
   model/
     _sizes.yaml     widths both backbones share
     backbone/       lstm.yaml, transformer.yaml
     head/           softmax.yaml, gaussian.yaml
   regime/           shared.yaml, original.yaml
-    dataset/        per-dataset overrides of the shared regime
+    task/           per-task overrides of the shared regime
   wandb/            default.yaml, disabled.yaml
 launch/
   train_grid.sh  generate_grid.sh  score_grid.sh  train_reference.sh
@@ -130,11 +130,11 @@ each part built from its configuration group. No class exists per grid cell.
 
 ## Configuration
 
-Each training run composes one file from each group: `dataset`, `model/backbone`, `model/head`,
+Each training run composes one file from each group: `task`, `model/backbone`, `model/head`,
 and `regime`.
 
 - `regime/shared.yaml` is the [shared training setup](plan.md#shared-training-setup), with
-  per-dataset overrides in `regime/dataset/`. It trains with full teacher forcing: every
+  per-task overrides in `regime/task/`. It trains with full teacher forcing: every
   decoder step reads the true previous event.
 - `regime/original.yaml` is the reference arm's regime. Its values are taken from the U-ED-LSTM
   paper and its public code, cited per value in the file. The reference arm runs as
@@ -142,30 +142,30 @@ and `regime`.
 
 ## Stages
 
-Each run of a stage handles one dataset and one model. What a stage reads and writes is in
+Each run of a stage handles one task and one model. What a stage reads and writes is in
 [`scripts/AGENTS.md`](../scripts/AGENTS.md); this table gives what one run chooses.
 
 | Stage | One run chooses |
 | --- | --- |
-| `train.py` | `dataset`, `model/backbone`, `model/head`, `regime`, `seed` |
+| `train.py` | `task`, `model/backbone`, `model/head`, `regime`, `seed` |
 | `generate.py` | `train_dir`, `epistemic`, `num_samples`, `seed` |
 | `score.py` | `generate_dir`, `workers` |
 
 The `generate` stage derives the model name it passes to `pseval.generate` from the stored model
 configuration and the `epistemic` flag, such as `lstm-gaussian-mc`.
 
-Outputs go to `outputs/train/<dataset>/<backbone>-<head>-<regime>/<seed>/`, generations to
+Outputs go to `outputs/train/<task>/<backbone>-<head>-<regime>/<seed>/`, generations to
 `<train_dir>/generate/<epistemic>/`, and scores to `<generate_dir>/score/`.
 
 ## Launching
 
-The scripts in `launch/` start many runs of one stage, each still one dataset and one model.
+The scripts in `launch/` start many runs of one stage, each still one task and one model.
 They only call `scripts/<stage>.py` with Hydra multirun (`-m`) and hold no logic of their own.
 A full run trains every configuration with 3 seeds, `seed=0,1,2`.
 
-- `train_grid.sh` sweeps `dataset`, `model/backbone`, `model/head`, and `seed` under
+- `train_grid.sh` sweeps `task`, `model/backbone`, `model/head`, and `seed` under
   `regime=shared`.
-- `train_reference.sh` sweeps `dataset` and `seed` for the reference arm.
+- `train_reference.sh` sweeps `task` and `seed` for the reference arm.
 - `generate_grid.sh` runs `generate` with `epistemic=true` and `epistemic=false` for every
   training directory under `outputs/train/`.
 - `score_grid.sh` runs `score` for every generation directory.

@@ -10,12 +10,15 @@ class TrainConfig:
     """Settings of the train stage.
 
     Attributes:
-        data_dir: The folder of preprocessed splits written by the preprocess stage.
+        task: The pseval task to train on, such as `sepsis`.
+        task_root: A local folder holding `<task>/`, opened with `pseval.Task.from_directory`
+            instead of `pseval.Task.from_hub`.
         output_dir: The folder the checkpoint is written to.
         seed: The random seed of initialization and data order.
     """
 
-    data_dir: str = omegaconf.MISSING
+    task: str = omegaconf.MISSING
+    task_root: str | None = None
     output_dir: str = omegaconf.MISSING
     seed: int = 0
 
@@ -25,7 +28,7 @@ config_store.ConfigStore.instance().store(name='train_schema', node=TrainConfig)
 
 @hydra.main(version_base=None, config_path='../config', config_name='train')
 def main(config: TrainConfig) -> None:
-    """Train a model on the preprocessed splits and save its checkpoint.
+    """Train a model on a pseval task and save its selected checkpoint.
 
     Args:
         config: The composed stage configuration.

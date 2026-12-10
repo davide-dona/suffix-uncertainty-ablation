@@ -5,7 +5,7 @@ uncertainties it models, and it was evaluated with an improper framework. `pseva
 the evaluation. This repository fixes the issues within the originally proposed model and runs the
 missing ablation: it tests whether explicitly modelling epistemic and aleatoric uncertainty gives a
 better predictive distribution over suffixes, as measured by proper scoring rules on the four
-pseval benchmarks.
+pseval tasks.
 
 The design has three parts:
 
@@ -73,7 +73,7 @@ paper, and all apply to every cell before any grid runs:
 
 These changes could be read as weakening the U-ED-LSTM. To rule this out, a reference arm outside
 the grid trains the full U-ED-LSTM as published: its original hyperparameters, naive dropout in
-the decoder, and its original context handling. It reads the same preprocessed benchmarks and
+the decoder, and its original context handling. It reads the same pseval tasks and
 input features as every other model, so it differs from the grid's full U-ED-LSTM in these three
 settings only. If the full U-ED-LSTM under the shared setup scores better than this arm, the
 ablation compares against a stronger U-ED-LSTM, not a weaker one.

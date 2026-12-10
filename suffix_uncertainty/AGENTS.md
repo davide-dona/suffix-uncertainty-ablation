@@ -8,12 +8,23 @@ configuration.
 
 | Area | Responsibility |
 | --- | --- |
-| `datasets/` | Event log loading, splits, encoding, and tensor batches. |
+| `datasets/` | Model-side encoding of a pseval task, fitted on `Task.train`, and tensor batches. |
 | `models/` | The shared model interface, architectures, and checkpoint persistence. |
-| `training/` | The training loop, optimization, validation, and early stopping. |
-| `evaluation/` | Suffix sampling for scoring, metrics, and uncertainty measures. |
+| `training/` | The training loop, optimization, and checkpoint selection with `pseval.validate`. |
+| `analysis/` | Ablation-specific tables and figures, read from pseval scores files. |
 
 Read [`models/AGENTS.md`](models/AGENTS.md) before working on models.
+
+## The pseval Boundary
+
+- pseval owns the tasks, their splits, test generation, and every metric. Splitting, filtering,
+  and scoring are never reimplemented here.
+- Use only pseval's public API, the names `pseval/__init__.py` exports. Never touch a private
+  member such as `Task._test`: the test split is reached only through `pseval.generate` and
+  `pseval.score`.
+- Training and checkpoint selection read `Task.train` and `Task.validation` only.
+- A metric that applies to any suffix model belongs in pseval, with a new release. `analysis/`
+  only reads scores files.
 
 ## Shared Contracts
 
