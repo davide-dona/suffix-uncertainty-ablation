@@ -28,8 +28,9 @@ Each model switches the two uncertainty components on or off independently, givi
   the model, and removing it would confound the uncertainty with the regularisation.
 - **Aleatoric component.** A second head predicts a variance for every logit. Sampling first
   draws a logit vector from these Gaussians and then a token from its softmax, and the loss is
-  the cross-entropy averaged over sampled logit vectors (learned loss attenuation). Switching it
-  off removes the variance head, so the loss is plain cross-entropy on the logits.
+  the negative log of the target's softmax probability averaged over sampled logit vectors
+  (learned loss attenuation, Equation 2 of the paper). Switching it off removes the variance
+  head, so the loss is plain cross-entropy on the logits.
 
 The U-ED-LSTM draws each token from the softmax of the noisy logits, not their argmax (Algorithm 1,
 line 20 of the paper). With both components off, the model is therefore a deterministic network
@@ -72,8 +73,16 @@ paper, and all apply to every cell before any grid runs:
 
 These changes could be read as weakening the U-ED-LSTM. To rule this out, a reference arm outside
 the grid trains the full U-ED-LSTM as published: its original hyperparameters, naive dropout in
-the decoder, and its original context handling. If the full U-ED-LSTM under the shared setup
-scores better than this arm, the ablation compares against a stronger U-ED-LSTM, not a weaker one.
+the decoder, and its original context handling. It reads the same preprocessed benchmarks and
+input features as every other model, so it differs from the grid's full U-ED-LSTM in these three
+settings only. If the full U-ED-LSTM under the shared setup scores better than this arm, the
+ablation compares against a stronger U-ED-LSTM, not a weaker one.
+
+Every model with the aleatoric component, the reference arm included, trains it with the loss the
+paper states, defined in the [ablation grid](#ablation-grid). The paper's public code instead
+averages the cross-entropy of each sampled logit vector. Since the log-sum-exp is convex, that
+average is lowest when every variance is zero, so it drives each variance to its lower bound and
+leaves the aleatoric component almost switched off.
 
 ## References
 
