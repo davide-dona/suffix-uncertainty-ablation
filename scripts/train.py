@@ -15,8 +15,8 @@ from hydra.core import config_store, hydra_config
 from torch.utils import data as torch_data
 
 from suffix_uncertainty import console
-from suffix_uncertainty.data import codec as codec_lib
 from suffix_uncertainty.data import collation, prefix_suffix, tasks
+from suffix_uncertainty.data.encoding import codec as codec_lib
 from suffix_uncertainty.models import checkpoint, dropout, network
 from suffix_uncertainty.training import loop, validation
 from suffix_uncertainty.training import setup as setup_lib

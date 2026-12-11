@@ -1,1 +1,1 @@
-_target_: suffix_uncertainty.models.heads.SoftmaxHead
+_target_: suffix_uncertainty.models.activity_heads.softmax.SoftmaxHead

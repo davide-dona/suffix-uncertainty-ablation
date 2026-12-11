@@ -3,8 +3,8 @@ from collections.abc import Sequence
 import pseval
 import torch
 
-from suffix_uncertainty.data import codec as codec_lib
 from suffix_uncertainty.data import collation
+from suffix_uncertainty.data.encoding import codec as codec_lib
 from suffix_uncertainty.models import dropout, network
 
 

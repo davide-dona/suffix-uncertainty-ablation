@@ -7,8 +7,8 @@ configuration; the package computes.
 
 | Area | Responsibility |
 | --- | --- |
-| `data/` | Loading a task, the `Codec` fitted on its train split, prefix-suffix datasets, and padded batches. |
-| `models/` | The `SuffixNetwork`, its backbones and heads, the pseval adapter, and checkpoints. |
+| `data/` | Loading a task, prefix-suffix datasets, and padded batches. `data/encoding/` holds the `Codec` fitted on the train split, one module per channel kind, and the `Events` it produces. |
+| `models/` | The `SuffixNetwork`, its backbones (`backbones/`, one subpackage per architecture), activity heads (`activity_heads/`), and time head, the pseval adapter, and checkpoints. |
 | `training/` | The training settings, the loop, and validation. |
 
 Read [`models/AGENTS.md`](models/AGENTS.md) before working on models.

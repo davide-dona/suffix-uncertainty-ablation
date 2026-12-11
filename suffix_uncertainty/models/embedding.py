@@ -4,7 +4,7 @@ import torch
 from jaxtyping import Float, Int64
 from torch import nn
 
-from suffix_uncertainty.data import codec as codec_lib
+from suffix_uncertainty.data.encoding import events as events_lib
 
 
 class PrefixEmbedding(nn.Module):
@@ -53,7 +53,7 @@ class PrefixEmbedding(nn.Module):
             out_features=width,
         )
 
-    def forward(self, events: codec_lib.Events) -> Float[torch.Tensor, 'B P D']:
+    def forward(self, events: events_lib.Events) -> Float[torch.Tensor, 'B P D']:
         """Embed every event.
 
         Args:

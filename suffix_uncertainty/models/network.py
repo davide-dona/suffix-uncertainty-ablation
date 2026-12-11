@@ -5,10 +5,12 @@ import torch
 from jaxtyping import Float, Int64
 from torch import nn
 
-from suffix_uncertainty.data import codec as codec_lib
 from suffix_uncertainty.data import collation
-from suffix_uncertainty.models import dropout, embedding, heads
-from suffix_uncertainty.models.backbones import base
+from suffix_uncertainty.data.encoding import events as events_lib
+from suffix_uncertainty.models import dropout, embedding
+from suffix_uncertainty.models import time_head as time_head_lib
+from suffix_uncertainty.models.activity_heads import base as activity_head_base
+from suffix_uncertainty.models.backbones import base as backbone_base
 
 
 class Loss(NamedTuple):
@@ -66,9 +68,9 @@ class SuffixNetwork(nn.Module):
         *,
         prefix_embedding: embedding.PrefixEmbedding,
         suffix_embedding: embedding.SuffixEmbedding,
-        backbone: base.Backbone,
-        activity_head: heads.ActivityHead,
-        time_head: heads.TimeHead,
+        backbone: backbone_base.Backbone,
+        activity_head: activity_head_base.ActivityHead,
+        time_head: time_head_lib.TimeHead,
         mask_schedule: dropout.MaskSchedule,
     ) -> None:
         """
@@ -159,7 +161,7 @@ class SuffixNetwork(nn.Module):
         Returns:
             NegativeLogLikelihoods: The negative log-likelihoods.
         """
-        scored = targets.tokens != codec_lib.SpecialToken.PAD
+        scored = targets.tokens != events_lib.SpecialToken.PAD
         return NegativeLogLikelihoods(
             activity=self.activity_head.loss(
                 features=features[scored], targets=targets.tokens[scored], generator=generator
@@ -234,7 +236,7 @@ class SuffixNetwork(nn.Module):
         )
         state = self.backbone.start(encoded=encoded, masks=masks)
         tokens, times = prefixes.last_events()
-        sampled_tokens = torch.full((rows, max_steps), codec_lib.SpecialToken.PAD, device=device)
+        sampled_tokens = torch.full((rows, max_steps), events_lib.SpecialToken.PAD, device=device)
         sampled_times = torch.zeros((rows, max_steps), device=device)
         lengths = torch.full((rows,), max_steps, device=device)
         # The row of the outputs of every suffix still decoding.
@@ -255,7 +257,7 @@ class SuffixNetwork(nn.Module):
             times = self.time_head.sample(features=features, generator=generator)
             sampled_tokens[live, position] = tokens
             sampled_times[live, position] = times
-            ended = tokens == codec_lib.SpecialToken.EOS
+            ended = tokens == events_lib.SpecialToken.EOS
             lengths[live[ended]] = position
             continuing = (~ended).nonzero().squeeze(dim=1)
             if len(continuing) == 0:

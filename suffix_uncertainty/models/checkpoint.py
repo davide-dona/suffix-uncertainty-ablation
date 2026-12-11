@@ -7,7 +7,7 @@ import torch
 from safetensors import torch as safetensors_torch
 from torch import nn
 
-from suffix_uncertainty.data import codec as codec_lib
+from suffix_uncertainty.data.encoding import codec as codec_lib
 
 
 class Checkpoint(NamedTuple):

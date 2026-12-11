@@ -6,8 +6,8 @@ import torch.nn.functional as F
 from jaxtyping import Bool, Float, Int64
 from torch.nn.utils import rnn
 
-from suffix_uncertainty.data import codec as codec_lib
 from suffix_uncertainty.data import prefix_suffix
+from suffix_uncertainty.data.encoding import events as events_lib
 
 
 class Prefixes(NamedTuple):
@@ -18,11 +18,11 @@ class Prefixes(NamedTuple):
         lengths: The number of real events in every prefix.
     """
 
-    events: codec_lib.Events
+    events: events_lib.Events
     lengths: Int64[torch.Tensor, ' B']
 
     @classmethod
-    def pad(cls, prefixes: Sequence[codec_lib.Events]) -> Self:
+    def pad(cls, prefixes: Sequence[events_lib.Events]) -> Self:
         """Pad prefixes to the length of the longest of them.
 
         Args:
@@ -32,7 +32,7 @@ class Prefixes(NamedTuple):
             Prefixes: The padded prefixes and their lengths.
         """
         return cls(
-            events=codec_lib.Events(
+            events=events_lib.Events(
                 *(
                     rnn.pad_sequence(sequences=list(fields), batch_first=True)
                     for fields in zip(*prefixes, strict=True)
@@ -63,7 +63,7 @@ class Prefixes(NamedTuple):
             Prefixes: `[B * num_copies, P]`, prefix after prefix.
         """
         return Prefixes(
-            events=codec_lib.Events(
+            events=events_lib.Events(
                 *(field.repeat_interleave(num_copies, dim=0) for field in self.events)
             ),
             lengths=self.lengths.repeat_interleave(num_copies, dim=0),
@@ -128,7 +128,7 @@ class PrefixSuffixBatch(NamedTuple):
             suffix_tokens=rnn.pad_sequence(
                 sequences=[item.suffix_tokens for item in items],
                 batch_first=True,
-                padding_value=codec_lib.SpecialToken.PAD,
+                padding_value=events_lib.SpecialToken.PAD,
             ),
             suffix_times=rnn.pad_sequence(
                 sequences=[item.suffix_times for item in items], batch_first=True
@@ -165,16 +165,16 @@ class PrefixSuffixBatch(NamedTuple):
         Returns:
             Targets: The targets.
         """
-        pad = codec_lib.SpecialToken.PAD
+        pad = events_lib.SpecialToken.PAD
         tokens = F.pad(self.suffix_tokens, pad=(0, 1), value=pad)  # [B, S] -> [B, S + 1]
         tokens = tokens.scatter(
-            dim=1, index=self.suffix_lengths.unsqueeze(dim=1), value=codec_lib.SpecialToken.EOS
+            dim=1, index=self.suffix_lengths.unsqueeze(dim=1), value=events_lib.SpecialToken.EOS
         )
         times = F.pad(self.suffix_times, pad=(0, 1))
         if length is not None:
             # A negative pad crops: [B, S + 1] -> [B, length]
             tokens = F.pad(tokens, pad=(0, length - tokens.size(dim=1)), value=pad)
-            tokens = tokens.masked_fill(tokens == pad, codec_lib.SpecialToken.EOS)
+            tokens = tokens.masked_fill(tokens == pad, events_lib.SpecialToken.EOS)
             times = F.pad(times, pad=(0, length - times.size(dim=1)))
         positions = torch.arange(tokens.size(dim=1), device=tokens.device)
         timed = positions.unsqueeze(dim=0) < self.suffix_lengths.unsqueeze(dim=1)  # [B, T]

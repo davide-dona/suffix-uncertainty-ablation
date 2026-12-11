@@ -5,7 +5,8 @@ import torch
 from jaxtyping import Float, Int64
 from torch.utils import data as torch_data
 
-from suffix_uncertainty.data import codec as codec_lib
+from suffix_uncertainty.data.encoding import codec as codec_lib
+from suffix_uncertainty.data.encoding import events as events_lib
 
 
 class PrefixSuffix(NamedTuple):
@@ -17,7 +18,7 @@ class PrefixSuffix(NamedTuple):
         suffix_times: The encoded time before every suffix event.
     """
 
-    prefix: codec_lib.Events
+    prefix: events_lib.Events
     suffix_tokens: Int64[torch.Tensor, ' S']
     suffix_times: Float[torch.Tensor, ' S']
 
@@ -51,7 +52,7 @@ class PrefixSuffixDataset(torch_data.Dataset[PrefixSuffix]):
         position, length = self.index[i].tolist()
         events = self.case_events[position]
         return PrefixSuffix(
-            prefix=codec_lib.Events(*(field[:length] for field in events)),
+            prefix=events_lib.Events(*(field[:length] for field in events)),
             suffix_tokens=events.tokens[length:],
             suffix_times=events.times[length:],
         )
