@@ -1,7 +1,7 @@
 [project]
 name = "suffix-uncertainty-ablation"
 version = "0.1.0"
-description = "Ablation of uncertainty modelling in probabilistic suffix prediction"
+description = "Does explicit epistemic and aleatoric uncertainty modelling improve probabilistic suffix prediction?"
 requires-python = ">=3.13"
 dependencies = [
     "hydra-core>=1.3.6",
@@ -9,13 +9,19 @@ dependencies = [
     "numpy>=2.5.1",
     "omegaconf>=2.3.1",
     "pandas>=3.0.5",
+    "pseval",
     "safetensors>=0.8.0",
     "torch>=2.13.0",
+    "wandb>=0.31.3",
 ]
 
 [build-system]
 requires = ["uv_build>=0.11.14,<0.12"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+# The local checkout while exploring; pin a tagged release before any reported run.
+pseval = { path = "../pseval", editable = true }
 
 [tool.uv.build-backend]
 module-name = "suffix_uncertainty"

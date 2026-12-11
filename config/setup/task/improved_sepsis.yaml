@@ -1,0 +1,10 @@
+# pseval: lr 3e-4, warmup 150 steps, batch 256, 6000 steps with validation every 120 and patience
+# 10. At 24 steps per epoch: 250 epochs, and patience 1200 steps = 50 epochs.
+optimizer:
+  lr: 3.0e-4
+learning_rate:
+  warmup_steps: 150
+batch_size: 256
+epochs: 250
+patience: 50
+metrics_interval: 5

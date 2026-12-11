@@ -1,5 +1,22 @@
 defaults:
   - train_schema
+  - task: ???
+  - model: _defaults
+  - model/backbone: ???
+  - model/activity_head: ???
+  - setup: improved
+  # The per-task values of the setup, in setup/task/<setup>_<task>.yaml. A multirun first
+  # composes without its sweep values, leaving `task` missing: the fallback names no file, so
+  # Hydra skips the per-task values there.
+  - optional setup/task@setup: ${setup}_${oc.select:task,without_task}
+  - wandb: default
   - _self_
 
 output_dir: ${hydra:runtime.output_dir}
+
+hydra:
+  run:
+    dir: outputs/train/${task.name}/${hydra:runtime.choices.model/backbone}-${hydra:runtime.choices.model/activity_head}-${hydra:runtime.choices.setup}/seed_${seed}
+  sweep:
+    dir: outputs/train
+    subdir: ${task.name}/${hydra:runtime.choices.model/backbone}-${hydra:runtime.choices.model/activity_head}-${hydra:runtime.choices.setup}/seed_${seed}

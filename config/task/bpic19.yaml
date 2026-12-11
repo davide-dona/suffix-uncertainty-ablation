@@ -1,0 +1,17 @@
+# The attributes of pseval's deleted baselines (config/dataset/bpic19.yaml).
+name: bpic19
+categorical_attributes:
+  - 'case:Spend area text'
+  - 'case:Company'
+  - 'case:Document Type'
+  - 'case:Sub spend area text'
+  - 'case:Purch. Doc. Category name'
+  - 'case:Vendor'
+  - 'case:Item Type'
+  - 'case:Item Category'
+  - 'case:Spend classification text'
+  - 'case:Source'
+  - 'case:GR-Based Inv. Verif.'
+  - 'case:Goods Receipt'
+numeric_attributes: ['Cumulative net worth (EUR)']
+log_scaled_attributes: ['Cumulative net worth (EUR)']

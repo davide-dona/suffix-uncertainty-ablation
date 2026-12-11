@@ -1,0 +1,12 @@
+defaults:
+  - generate_schema
+  - _self_
+
+output_dir: ${hydra:runtime.output_dir}
+
+hydra:
+  run:
+    dir: outputs/generate/${run_path:${train_dir}}/${sampling}
+  sweep:
+    dir: outputs/generate
+    subdir: ${run_path:${train_dir}}/${sampling}

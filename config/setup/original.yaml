@@ -1,0 +1,27 @@
+# The setup of the original U-ED-LSTM, from improper-suffix-metrics/config/train.yaml and
+# hyperparameters/, which follow the U-ED-LSTM paper (Table 2) and its public code.
+defaults:
+  - _defaults
+  - _self_
+# AdamW without decay: the paper's L2 penalty is `weight_penalty`, inside the loss.
+optimizer:
+  lr: 4.0e-6
+  betas: [0.9, 0.999]
+  weight_decay: 0.0
+# A constant learning rate.
+learning_rate:
+  warmup_steps: 0
+  min_factor: 1.0
+# Falls from always to never teacher forced over the first half of the epochs.
+teacher_forcing:
+  start: 1.0
+  end: 0.0
+  fraction: 0.5
+# The paper's S = 5 events per prefix, EOS past the end of the case.
+target_length: 5
+batch_size: 1024
+epochs: 100
+weight_penalty: 1.0e-4
+# Trained for every epoch, without early stopping, keeping the lowest validation NLL.
+patience: ${.epochs}
+metrics_interval: 10

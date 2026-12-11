@@ -1,0 +1,12 @@
+defaults:
+  - score_schema
+  - _self_
+
+output_dir: ${hydra:runtime.output_dir}
+
+hydra:
+  run:
+    dir: outputs/score/${run_path:${generation_dir}}
+  sweep:
+    dir: outputs/score
+    subdir: ${run_path:${generation_dir}}
