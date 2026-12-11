@@ -1,10 +1,10 @@
-# pseval: lr 6e-4, batch 2048, 30000 steps with validation every 300 and patience 20. At 144
-# steps per epoch: 208 epochs, and patience 6000 steps = 42 epochs.
+# A budget of 30000 steps, validated every 300 with a patience of 20. At 144 steps per epoch:
+# 208 epochs, and patience 6000 steps = 42 epochs.
 optimizer:
   lr: 6.0e-4
 batch_size: 2048
 epochs: 208
 patience: 42
 metrics_interval: 10
-# The validation prefixes pseval scores, as in diffusion-probabilistic-suffix.
+# The validation prefixes pseval scores.
 validation_prefixes: 4096

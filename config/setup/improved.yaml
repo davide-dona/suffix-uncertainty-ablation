@@ -1,6 +1,5 @@
-# The improved training setup every grid model uses, ported from pseval's deleted baselines
-# (train.yaml and config/dataset/*.yaml). Their step budgets are converted to epochs per task in
-# setup/task/improved_<task>.yaml.
+# The improved training setup every grid model uses. Its step budgets are converted to epochs per
+# task in setup/task/improved_<task>.yaml.
 defaults:
   - _defaults
   - _self_

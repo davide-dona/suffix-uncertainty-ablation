@@ -1,4 +1,3 @@
-# The attributes of pseval's deleted baselines (config/dataset/sepsis.yaml).
 name: sepsis
 categorical_attributes:
   - DiagnosticArtAstrup

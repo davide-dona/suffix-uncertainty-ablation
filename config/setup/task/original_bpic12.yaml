@@ -1,6 +1,5 @@
-# improper-suffix-metrics/config/hyperparameters/bpic12.yaml
 optimizer:
   lr: 9.0e-6
 batch_size: 512
-# The validation prefixes pseval scores, as in diffusion-probabilistic-suffix.
+# The validation prefixes pseval scores.
 validation_prefixes: 1000

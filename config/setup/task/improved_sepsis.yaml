@@ -1,5 +1,5 @@
-# pseval: lr 3e-4, warmup 150 steps, batch 256, 6000 steps with validation every 120 and patience
-# 10. At 24 steps per epoch: 250 epochs, and patience 1200 steps = 50 epochs.
+# A budget of 6000 steps, validated every 120 with a patience of 10. At 24 steps per epoch:
+# 250 epochs, and patience 1200 steps = 50 epochs.
 optimizer:
   lr: 3.0e-4
 learning_rate:
@@ -8,5 +8,5 @@ batch_size: 256
 epochs: 250
 patience: 50
 metrics_interval: 5
-# The validation prefixes pseval scores, as in diffusion-probabilistic-suffix.
+# The validation prefixes pseval scores.
 validation_prefixes: 2000
