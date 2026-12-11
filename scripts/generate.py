@@ -1,5 +1,6 @@
 import dataclasses
 import pathlib
+import time
 
 import hydra
 import omegaconf
@@ -7,6 +8,7 @@ import pseval
 import torch
 from hydra.core import config_store
 
+from suffix_uncertainty import console
 from suffix_uncertainty.data import tasks
 from suffix_uncertainty.models import adapter, checkpoint, dropout
 
@@ -52,20 +54,42 @@ def main(config: GenerateConfig) -> None:
     """
     train_dir = pathlib.Path(config.train_dir)
     task_name, network_name, _ = train_dir.parts[-3:]
-    task = tasks.load(name=task_name, root=config.task_root)
-    saved = checkpoint.load(directory=train_dir, task=task)
-    codec = saved.codec
-    suffix_network = hydra.utils.instantiate(
-        config=saved.model_config,
-        prefix_embedding=codec.prefix_embedding_sizes(),
-        suffix_embedding={'vocabulary_size': codec.vocabulary_size},
-        activity_head={'vocabulary_size': codec.vocabulary_size},
+    path = pathlib.Path(config.output_dir) / 'generations.parquet'
+    console.banner(
+        title='Generating suffixes',
+        fields={
+            'checkpoint': train_dir,
+            'task': task_name,
+            'network': network_name,
+            'sampling': config.sampling,
+            'samples': f'{config.num_samples} suffixes per prefix',
+            'batch': f'{config.batch_size} prefixes',
+            'seed': config.seed,
+            'device': config.device,
+            'generations': path,
+        },
     )
-    suffix_network.load_state_dict(saved.state_dict)
+    with console.step(message='Loading the task'):
+        task = tasks.load(name=task_name, root=config.task_root)
     device = torch.device(config.device)
+    with console.step(message=f'Loading the checkpoint and moving it onto {config.device}'):
+        saved = checkpoint.load(directory=train_dir, task=task)
+        codec = saved.codec
+        suffix_network = hydra.utils.instantiate(
+            config=saved.model_config,
+            prefix_embedding=codec.prefix_embedding_sizes(),
+            suffix_embedding={'vocabulary_size': codec.vocabulary_size},
+            activity_head={'vocabulary_size': codec.vocabulary_size},
+        )
+        suffix_network.load_state_dict(saved.state_dict)
+        suffix_network.to(device)
+
+    if device.type == 'cuda':
+        torch.cuda.reset_peak_memory_stats(device)
+    started = time.perf_counter()
     pseval.generate(
         model=adapter.TorchSuffixModel(
-            suffix_network=suffix_network.to(device),
+            suffix_network=suffix_network,
             codec=codec,
             sampling=config.sampling,
             max_steps=task.max_suffix_length,
@@ -73,11 +97,17 @@ def main(config: GenerateConfig) -> None:
             device=device,
         ),
         task=task,
-        path=pathlib.Path(config.output_dir) / 'generations.parquet',
+        path=path,
         model_name=f'{network_name}-{config.sampling}',
         num_samples=config.num_samples,
         batch_size=config.batch_size,
     )
+    print(
+        f'Wrote the generations in {console.duration(time.perf_counter() - started)} to {path}',
+        flush=True,
+    )
+    if device.type == 'cuda':
+        print(f'Peak CUDA memory {torch.cuda.max_memory_allocated(device) / 1024**2:.1f} MiB')
 
 
 if __name__ == '__main__':

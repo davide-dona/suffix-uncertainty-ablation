@@ -1,5 +1,7 @@
 import dataclasses
+import math
 import pathlib
+import time
 from typing import Any
 
 import hydra
@@ -11,9 +13,10 @@ import wandb
 from hydra.core import config_store
 from torch.utils import data as torch_data
 
+from suffix_uncertainty import console
 from suffix_uncertainty.data import codec as codec_lib
 from suffix_uncertainty.data import collation, prefix_suffix, tasks
-from suffix_uncertainty.models import checkpoint, network
+from suffix_uncertainty.models import checkpoint, dropout, network
 from suffix_uncertainty.training import loop, validation
 from suffix_uncertainty.training import setup as setup_lib
 
@@ -77,14 +80,15 @@ config_store.ConfigStore.instance().store(name='train_schema', node=TrainConfig)
 
 
 class TrainingHooks:
-    """Logs every step and validation to W&B and saves the network whenever its validation NLL
-    is the lowest so far."""
+    """Logs every step and validation to W&B and the terminal, and saves the network whenever its
+    validation NLL is the lowest so far."""
 
     def __init__(
         self,
         *,
         run: wandb.Run,
         validator: validation.Validator,
+        epochs: int,
         directory: pathlib.Path,
         codec: codec_lib.Codec,
         task_digest: str,
@@ -94,6 +98,7 @@ class TrainingHooks:
         Args:
             run: The W&B run.
             validator: Validates the network after every epoch.
+            epochs: The most epochs of the training, shown beside each epoch's number.
             directory: The folder the checkpoint is written to.
             codec: The codec the network is trained with.
             task_digest: The digest of the task.
@@ -101,11 +106,19 @@ class TrainingHooks:
         """
         self.run = run
         self.validator = validator
+        self.epochs = epochs
         self.directory = directory
         self.codec = codec
         self.task_digest = task_digest
         self.model_config = model_config
         self.step = 0
+        self.epoch = 0
+        self.best_epoch = 0
+        self.best_nll = math.inf
+        # The activity and time NLL summed over the epoch's steps, for the terminal.
+        self.epoch_nll = np.zeros(2)
+        self.epoch_steps = 0
+        self.epoch_started = time.perf_counter()
 
     def on_step(self, *, step: int, loss: network.Loss, learning_rate: float) -> None:
         """Log the loss terms and the learning rate of a step.
@@ -116,8 +129,11 @@ class TrainingHooks:
             learning_rate: The learning rate of the step.
         """
         self.step = step
+        terms = {term: value.item() for term, value in loss._asdict().items()}
+        self.epoch_nll += (terms['activity'], terms['time'])
+        self.epoch_steps += 1
         self.run.log(
-            data={f'train/{term}': value.item() for term, value in loss._asdict().items()}
+            data={f'train/{term}': value for term, value in terms.items()}
             | {'train/learning_rate': learning_rate},
             step=step,
         )
@@ -132,7 +148,10 @@ class TrainingHooks:
             suffix_network: The network, holding the weights of the end of the epoch.
             teacher_forcing: The teacher forcing probability of the epoch.
         """
+        training_seconds = time.perf_counter() - self.epoch_started
+        validation_started = time.perf_counter()
         record = self.validator.validate(epoch=epoch, suffix_network=suffix_network)
+        validation_seconds = time.perf_counter() - validation_started
         self.run.log(
             data={
                 'epoch': epoch,
@@ -143,11 +162,33 @@ class TrainingHooks:
             | {f'validation/{name}': value for name, value in record.metrics.items()},
             step=self.step,
         )
+        train_activity, train_time = self.epoch_nll / self.epoch_steps
         print(
-            f'epoch {epoch:>3}  validation NLL activity {record.activity_nll:.4f}  '
-            f'time {record.time_nll:.4f}' + ('  saved' if record.improved else ''),
+            f'Epoch {epoch:>{len(str(self.epochs))}}/{self.epochs}  '
+            f'train NLL {train_activity:.4f} + {train_time:.4f}  '
+            f'validation NLL {record.activity_nll:.4f} + {record.time_nll:.4f}  '
+            f'teacher forcing {teacher_forcing:.2f}  '
+            f'{console.duration(training_seconds)} training, '
+            f'{console.duration(validation_seconds)} validating',
             flush=True,
         )
+        for sampling in dropout.Sampling:
+            if f'{sampling}/joint/kernel_score' not in record.metrics:
+                continue
+            print(
+                f'  {sampling:<13}  '
+                + '  '.join(
+                    f'{name} {record.metrics[f"{sampling}/{name}"]:.4f}'
+                    for name in (
+                        'joint/kernel_score',
+                        'activity/kernel_score',
+                        'suffix_length/crps',
+                        'remaining_time/crps_days',
+                        'conformance/sample_rate',
+                    )
+                ),
+                flush=True,
+            )
         if record.improved:
             checkpoint.save(
                 directory=self.directory,
@@ -156,6 +197,13 @@ class TrainingHooks:
                 task_digest=self.task_digest,
                 model_config=self.model_config,
             )
+            self.best_epoch = epoch
+            self.best_nll = record.activity_nll + record.time_nll
+            print('  lowest validation NLL so far, checkpoint saved', flush=True)
+        self.epoch = epoch
+        self.epoch_nll = np.zeros(2)
+        self.epoch_steps = 0
+        self.epoch_started = time.perf_counter()
 
     def should_stop(self) -> bool:
         """Whether the validation NLL stopped improving for `patience` validations.
@@ -173,25 +221,58 @@ def main(config: TrainConfig) -> None:
     Args:
         config: The composed stage configuration.
     """
-    task = tasks.load(name=config.task.name, root=config.task_root)
+    setup: setup_lib.Setup = omegaconf.OmegaConf.to_object(config.setup)
+    directory = pathlib.Path(config.output_dir)
+    console.banner(
+        title='Training a suffix network',
+        fields={
+            'output': directory,
+            'task': config.task.name,
+            'network': directory.parts[-2],
+            'seed': config.seed,
+            'device': config.device,
+            'epochs': f'at most {setup.epochs}, stopping after {setup.patience} validations '
+            f'without a {setup.min_relative_improvement:.2%} improvement of the NLL',
+            'batch': f'{setup.batch_size} prefixes',
+            'targets': 'whole suffixes'
+            if setup.target_length is None
+            else f'the first {setup.target_length} events of each suffix',
+            'optimizer': f'AdamW, lr {setup.optimizer.lr} after '
+            f'{setup.learning_rate.warmup_steps:,} warmup steps, cosine decay to '
+            f'{setup.learning_rate.min_factor} of it, weight decay '
+            f'{setup.optimizer.weight_decay}',
+            'teacher forcing': f'{setup.teacher_forcing.start} to {setup.teacher_forcing.end} '
+            f'over the first {setup.teacher_forcing.fraction:.0%} of the epochs',
+            'metrics': f'pseval validation every {setup.metrics_interval} epochs, '
+            f'{setup.validation_samples} suffixes per prefix',
+        },
+    )
     torch.manual_seed(config.seed)
     device = torch.device(config.device)
-    setup: setup_lib.Setup = omegaconf.OmegaConf.to_object(config.setup)
-    codec = codec_lib.Codec.fit(
-        task=task,
-        categorical_attributes=config.task.categorical_attributes,
-        numeric_attributes=config.task.numeric_attributes,
-        log_scaled_attributes=config.task.log_scaled_attributes,
-    )
-    model_config = omegaconf.OmegaConf.to_container(cfg=config.model, resolve=True)
-    suffix_network = hydra.utils.instantiate(
-        config=model_config,
-        prefix_embedding=codec.prefix_embedding_sizes(),
-        suffix_embedding={'vocabulary_size': codec.vocabulary_size},
-        activity_head={'vocabulary_size': codec.vocabulary_size},
-    ).to(device)
-    parameters = sum(parameter.numel() for parameter in suffix_network.parameters())
-    print(f'{parameters:,} parameters', flush=True)
+
+    with console.step(message='Loading the task'):
+        task = tasks.load(name=config.task.name, root=config.task_root)
+        print(f'  digest {task.digest}', flush=True)
+
+    with console.step(message='Fitting the codec on the train split'):
+        codec = codec_lib.Codec.fit(
+            task=task,
+            categorical_attributes=config.task.categorical_attributes,
+            numeric_attributes=config.task.numeric_attributes,
+            log_scaled_attributes=config.task.log_scaled_attributes,
+        )
+        print(f'  {codec.vocabulary_size} activity tokens', flush=True)
+
+    with console.step(message=f'Building the network and moving it onto {config.device}'):
+        model_config = omegaconf.OmegaConf.to_container(cfg=config.model, resolve=True)
+        suffix_network = hydra.utils.instantiate(
+            config=model_config,
+            prefix_embedding=codec.prefix_embedding_sizes(),
+            suffix_embedding={'vocabulary_size': codec.vocabulary_size},
+            activity_head={'vocabulary_size': codec.vocabulary_size},
+        ).to(device)
+        parameters = sum(parameter.numel() for parameter in suffix_network.parameters())
+        print(f'  {parameters:,} parameters', flush=True)
 
     def batches(log: pseval.Log, *, shuffle: bool) -> torch_data.DataLoader:
         return torch_data.DataLoader(
@@ -202,7 +283,16 @@ def main(config: TrainConfig) -> None:
             generator=torch.Generator().manual_seed(config.seed),
         )
 
-    directory = pathlib.Path(config.output_dir)
+    with console.step(message='Encoding the train split'):
+        train_batches = batches(log=task.train, shuffle=True)
+    with console.step(message='Encoding the validation split'):
+        validation_batches = batches(log=task.validation, shuffle=False)
+    print(
+        f'Training on {len(train_batches.dataset):,} prefixes, {len(train_batches):,} steps an '
+        f'epoch, and validating on {len(validation_batches.dataset):,} prefixes',
+        flush=True,
+    )
+
     run = wandb.init(
         project=config.wandb.project,
         mode=config.wandb.mode,
@@ -210,6 +300,25 @@ def main(config: TrainConfig) -> None:
         dir=directory,
         config=omegaconf.OmegaConf.to_container(cfg=config, resolve=True),
     )
+    print(f'Logging to {run.url or config.wandb.mode}', flush=True)
+    validator = validation.Validator(
+        task=task,
+        codec=codec,
+        batches=validation_batches,
+        setup=setup,
+        seed=config.seed,
+        device=device,
+    )
+    hooks = TrainingHooks(
+        run=run,
+        validator=validator,
+        epochs=setup.epochs,
+        directory=directory,
+        codec=codec,
+        task_digest=task.digest,
+        model_config=model_config,
+    )
+    started = time.perf_counter()
     try:
         loop.train(
             suffix_network=suffix_network,
@@ -219,28 +328,25 @@ def main(config: TrainConfig) -> None:
                 betas=tuple(setup.optimizer.betas),
                 weight_decay=setup.optimizer.weight_decay,
             ),
-            batches=batches(log=task.train, shuffle=True),
+            batches=train_batches,
             setup=setup,
             device=device,
             rng=np.random.default_rng(config.seed),
-            hooks=TrainingHooks(
-                run=run,
-                validator=validation.Validator(
-                    task=task,
-                    codec=codec,
-                    batches=batches(log=task.validation, shuffle=False),
-                    setup=setup,
-                    seed=config.seed,
-                    device=device,
-                ),
-                directory=directory,
-                codec=codec,
-                task_digest=task.digest,
-                model_config=model_config,
-            ),
+            hooks=hooks,
         )
     finally:
         run.finish()
+    reason = (
+        f'no significant improvement for {setup.patience} validations'
+        if validator.stopped
+        else 'reached the epoch limit'
+    )
+    print(
+        f'Finished training after {hooks.epoch} epochs in '
+        f'{console.duration(time.perf_counter() - started)} ({reason}); kept epoch '
+        f'{hooks.best_epoch}, validation NLL {hooks.best_nll:.4f}, in {directory}',
+        flush=True,
+    )
 
 
 if __name__ == '__main__':

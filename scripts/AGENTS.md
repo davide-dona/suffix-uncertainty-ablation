@@ -31,6 +31,11 @@ stage before, so `generate` and `score` read the task and the network from the d
 
 ## Logging
 
+Every stage prints to the terminal through `suffix_uncertainty.console`: a banner of the settings
+it runs under, each setup step with its duration, then its progress. `train.py` prints one line per
+epoch, with the train and validation NLL of activity and time, and the headline pseval metrics of
+both `Sampling` values on epochs that run them. `score.py` ends with the mean of every metric.
+
 `train.py` logs to Weights & Biases, in a run named after its output directory:
 
 - `train/{total,activity,time,penalty,learning_rate}` every step, and `train/teacher_forcing`;
