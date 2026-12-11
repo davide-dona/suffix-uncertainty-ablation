@@ -1,5 +1,5 @@
-# The network every model shares, sized after pseval's baselines. The backbone and activity head
-# groups add their own `_target_`; every part reads the embedding width set here.
+# The network every model shares. The backbone and activity head groups add their own `_target_`;
+# every part reads the embedding width set here.
 _target_: suffix_uncertainty.models.network.SuffixNetwork
 # per_rollout for every grid model, per_step for the original U-ED-LSTM.
 mask_schedule: per_rollout

@@ -1,4 +1,5 @@
 import math
+import time
 from typing import NamedTuple
 
 import pseval
@@ -16,14 +17,16 @@ class ValidationRecord(NamedTuple):
     Attributes:
         activity_nll: The mean negative log-likelihood of the validation activity targets.
         time_nll: The mean negative log-likelihood of the validation time targets.
-        metrics: pseval's validation metrics, `<sampling>/<group>/<metric>`, empty on a
+        metrics: pseval's validation metrics, `<group>/<sampling>/<metric>`, empty on a
             validation that does not run them.
+        metrics_seconds: How long pseval's validation took, 0 when it did not run.
         improved: Whether the validation NLL is the lowest so far, so the weights are kept.
     """
 
     activity_nll: float
     time_nll: float
     metrics: dict[str, float]
+    metrics_seconds: float
     improved: bool
 
 
@@ -76,6 +79,8 @@ def metrics(
     codec: codec_lib.Codec,
     task: pseval.Task,
     num_samples: int,
+    max_prefixes: int,
+    score_batch_size: int,
     seed: int,
     device: torch.device,
 ) -> dict[str, float]:
@@ -87,11 +92,14 @@ def metrics(
         codec: The codec the network is trained with.
         task: The task whose validation split is scored.
         num_samples: The suffixes sampled per validation prefix.
-        seed: The seed of the samples.
+        max_prefixes: The validation prefixes scored, a subset pseval draws from `seed`.
+        score_batch_size: The forecasts per signature kernel solve.
+        seed: The seed of the samples and of the subset of prefixes.
         device: The device the network is on and the metrics are computed on.
 
     Returns:
-        dict[str, float]: Every metric's mean, keyed `<sampling>/<group>/<metric>`.
+        dict[str, float]: Every metric's mean, keyed `<group>/<sampling>/<metric>`, so the two
+        samplings of a metric group sit side by side.
     """
     values = {}
     for sampling in dropout.Sampling:
@@ -103,8 +111,21 @@ def metrics(
             seed=seed,
             device=device,
         )
-        summary = pseval.validate(model=model, task=task, num_samples=num_samples, device=device)
-        values |= {f'{sampling}/{name}': value for name, value in summary.overall.items()}
+        # Return the memory torch cached while training, so the signature kernels can use it.
+        if device.type == 'cuda':
+            torch.cuda.empty_cache()
+        summary = pseval.validate(
+            model=model,
+            task=task,
+            max_prefixes=max_prefixes,
+            seed=seed,
+            num_samples=num_samples,
+            score_batch_size=score_batch_size,
+            device=device,
+        )
+        for name, value in summary.overall.items():
+            group, metric = name.split('/', 1)
+            values[f'{group}/{sampling}/{metric}'] = value
     return values
 
 
@@ -176,18 +197,25 @@ class Validator:
             self.validations_without_improvement += 1
         improved = nll < self.best
         self.best = min(self.best, nll)
-        reported = (
-            metrics(
+        reported = {}
+        metrics_seconds = 0.0
+        if epoch % self.setup.metrics_interval == 0:
+            started = time.perf_counter()
+            reported = metrics(
                 suffix_network=suffix_network,
                 codec=self.codec,
                 task=self.task,
                 num_samples=self.setup.validation_samples,
+                max_prefixes=self.setup.validation_prefixes,
+                score_batch_size=self.setup.score_batch_size,
                 seed=self.seed,
                 device=self.device,
             )
-            if epoch % self.setup.metrics_interval == 0
-            else {}
-        )
+            metrics_seconds = time.perf_counter() - started
         return ValidationRecord(
-            activity_nll=activity_nll, time_nll=time_nll, metrics=reported, improved=improved
+            activity_nll=activity_nll,
+            time_nll=time_nll,
+            metrics=reported,
+            metrics_seconds=metrics_seconds,
+            improved=improved,
         )

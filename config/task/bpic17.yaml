@@ -1,4 +1,3 @@
-# The attributes of pseval's deleted baselines (config/dataset/bpic17.yaml).
 name: bpic17
 categorical_attributes:
   - 'case:LoanGoal'

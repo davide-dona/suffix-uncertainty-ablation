@@ -1,5 +1,4 @@
-# The setup of the original U-ED-LSTM, from improper-suffix-metrics/config/train.yaml and
-# hyperparameters/, which follow the U-ED-LSTM paper (Table 2) and its public code.
+# The setup of the original U-ED-LSTM, which follows the U-ED-LSTM paper (Table 2).
 defaults:
   - _defaults
   - _self_

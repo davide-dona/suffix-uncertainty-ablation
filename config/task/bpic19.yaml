@@ -1,4 +1,3 @@
-# The attributes of pseval's deleted baselines (config/dataset/bpic19.yaml).
 name: bpic19
 categorical_attributes:
   - 'case:Spend area text'
