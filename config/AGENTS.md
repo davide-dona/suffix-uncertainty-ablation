@@ -15,7 +15,7 @@ A training run composes one file from each group:
 | `model/backbone/` | `lstm` or `transformer`, with their depth and sizes. |
 | `model/activity_head/` | `softmax` or `heteroscedastic`: the aleatoric switch. |
 | `setup/` | `improved` or `original`: optimizer, schedules, budget, and selection settings. |
-| `setup/task/` | The per-task values of a setup, `<setup>_<task>.yaml`, applied when the file exists. |
+| `setup/task/` | The per-task values of a setup, `<setup>_<task>.yaml`. Every pair needs one, since `validation_prefixes` has no default. |
 | `wandb/` | The W&B project and mode; `disabled` for smoke runs. |
 
 The improved setup's values come from pseval's deleted neural baselines, with their step budgets

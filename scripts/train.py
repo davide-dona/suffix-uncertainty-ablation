@@ -237,7 +237,7 @@ def main(config: TrainConfig) -> None:
             f'{setup.optimizer.weight_decay}',
             'teacher forcing': f'{setup.teacher_forcing.start} to {setup.teacher_forcing.end} '
             f'over the first {setup.teacher_forcing.fraction:.0%} of the epochs',
-            'metrics': f'pseval validation every {setup.metrics_interval} epochs, on '
+            'metrics': f'pseval validation every {setup.metrics_interval} epochs, on at most '
             f'{setup.validation_prefixes:,} validation prefixes with '
             f'{setup.validation_samples} suffixes each',
         },
