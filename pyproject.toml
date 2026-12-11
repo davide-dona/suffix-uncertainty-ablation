@@ -12,6 +12,7 @@ dependencies = [
     "pseval",
     "safetensors>=0.8.0",
     "torch>=2.13.0",
+    "wandb>=0.31.3",
 ]
 
 [build-system]

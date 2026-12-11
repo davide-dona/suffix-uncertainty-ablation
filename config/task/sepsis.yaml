@@ -1,0 +1,26 @@
+# The attributes of pseval's deleted baselines (config/dataset/sepsis.yaml).
+name: sepsis
+categorical_attributes:
+  - DiagnosticArtAstrup
+  - DiagnosticBlood
+  - DiagnosticECG
+  - DiagnosticIC
+  - DiagnosticLacticAcid
+  - DiagnosticLiquor
+  - DiagnosticSputum
+  - DiagnosticUrinaryCulture
+  - DiagnosticUrinarySediment
+  - DiagnosticXthorax
+  - DisfuncOrg
+  - Hypotensie
+  - Hypoxie
+  - InfectionSuspected
+  - Infusion
+  - Oligurie
+  - SIRSCritHeartRate
+  - SIRSCritLeucos
+  - SIRSCritTachypnea
+  - SIRSCritTemperature
+  - SIRSCriteria2OrMore
+numeric_attributes: [Age, CRP, LacticAcid, Leucocytes]
+log_scaled_attributes: [CRP, LacticAcid, Leucocytes]

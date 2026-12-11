@@ -1,0 +1,2 @@
+_target_: suffix_uncertainty.models.backbones.lstm.LSTMBackbone
+num_layers: 4

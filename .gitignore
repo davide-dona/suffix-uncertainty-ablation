@@ -8,10 +8,10 @@ __pycache__/
 outputs/
 
 # Raw and preprocessed event logs
-data/
+/data/
 
 # W&B local run cache
-wandb/
+/wandb/
 
 # Disposable checks
 tmp/

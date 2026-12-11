@@ -1,0 +1,26 @@
+# The network every model shares, sized after pseval's baselines. The backbone and activity head
+# groups add their own `_target_`; every part reads the embedding width set here.
+_target_: suffix_uncertainty.models.network.SuffixNetwork
+# per_rollout for every grid model, per_step for the original U-ED-LSTM.
+mask_schedule: per_rollout
+prefix_embedding:
+  _target_: suffix_uncertainty.models.embedding.PrefixEmbedding
+  activity_dim: 32
+  resource_dim: 16
+  attribute_dim: 8
+  width: 64
+suffix_embedding:
+  _target_: suffix_uncertainty.models.embedding.SuffixEmbedding
+  activity_dim: ${..prefix_embedding.activity_dim}
+  width: ${..prefix_embedding.width}
+backbone:
+  width: ${..prefix_embedding.width}
+  dropout: 0.1
+activity_head:
+  width: ${..prefix_embedding.width}
+# The log-variance bounds of the U-ED-LSTM code, for times as for activity logits.
+time_head:
+  _target_: suffix_uncertainty.models.heads.TimeHead
+  width: ${..prefix_embedding.width}
+  min_log_variance: -6.0
+  max_log_variance: 6.0

@@ -1,0 +1,4 @@
+_target_: suffix_uncertainty.models.backbones.transformer.TransformerBackbone
+num_layers: 4
+num_heads: 4
+feedforward_width: 256

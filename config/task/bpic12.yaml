@@ -1,0 +1,5 @@
+# The attributes of pseval's deleted baselines (config/dataset/bpic12.yaml).
+name: bpic12
+categorical_attributes: []
+numeric_attributes: ['(case) AMOUNT_REQ']
+log_scaled_attributes: ['(case) AMOUNT_REQ']

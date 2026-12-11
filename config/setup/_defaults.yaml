@@ -1,0 +1,4 @@
+# The settings both setups share.
+grad_clip_norm: 1.0
+min_relative_improvement: 0.005
+validation_samples: 32

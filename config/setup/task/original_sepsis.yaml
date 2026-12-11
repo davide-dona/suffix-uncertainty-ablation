@@ -1,0 +1,4 @@
+# improper-suffix-metrics/config/hyperparameters/sepsis.yaml
+optimizer:
+  lr: 1.0e-5
+batch_size: 128

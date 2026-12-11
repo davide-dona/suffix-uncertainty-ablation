@@ -1,0 +1,8 @@
+# pseval: lr 3e-4, batch 128, 30000 steps with validation every 300 and patience 20. At 793
+# steps per epoch: 38 epochs, and patience 6000 steps = 8 epochs.
+optimizer:
+  lr: 3.0e-4
+batch_size: 128
+epochs: 38
+patience: 8
+metrics_interval: 2

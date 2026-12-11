@@ -1,0 +1,5 @@
+# Logs nothing, for smoke runs.
+defaults:
+  - default
+  - _self_
+mode: disabled

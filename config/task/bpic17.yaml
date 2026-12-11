@@ -1,0 +1,22 @@
+# The attributes of pseval's deleted baselines (config/dataset/bpic17.yaml).
+name: bpic17
+categorical_attributes:
+  - 'case:LoanGoal'
+  - 'case:ApplicationType'
+  - Action
+  - EventOrigin
+  - 'lifecycle:transition'
+  - Accepted
+  - Selected
+numeric_attributes:
+  - 'case:RequestedAmount'
+  - FirstWithdrawalAmount
+  - NumberOfTerms
+  - MonthlyCost
+  - CreditScore
+  - OfferedAmount
+log_scaled_attributes:
+  - 'case:RequestedAmount'
+  - FirstWithdrawalAmount
+  - MonthlyCost
+  - OfferedAmount
