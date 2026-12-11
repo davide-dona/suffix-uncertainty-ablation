@@ -1,4 +1,5 @@
 import dataclasses
+import logging
 import math
 import pathlib
 import time
@@ -10,7 +11,7 @@ import omegaconf
 import pseval
 import torch
 import wandb
-from hydra.core import config_store
+from hydra.core import config_store, hydra_config
 from torch.utils import data as torch_data
 
 from suffix_uncertainty import console
@@ -148,47 +149,19 @@ class TrainingHooks:
             suffix_network: The network, holding the weights of the end of the epoch.
             teacher_forcing: The teacher forcing probability of the epoch.
         """
-        training_seconds = time.perf_counter() - self.epoch_started
-        validation_started = time.perf_counter()
         record = self.validator.validate(epoch=epoch, suffix_network=suffix_network)
-        validation_seconds = time.perf_counter() - validation_started
+        validation_nll = record.activity_nll + record.time_nll
         self.run.log(
             data={
                 'epoch': epoch,
                 'train/teacher_forcing': teacher_forcing,
-                'validation/nll/activity': record.activity_nll,
-                'validation/nll/time': record.time_nll,
+                'val/activity': record.activity_nll,
+                'val/time': record.time_nll,
+                'val/total': validation_nll,
             }
-            | {f'validation/{name}': value for name, value in record.metrics.items()},
+            | {f'validation_{name}': value for name, value in record.metrics.items()},
             step=self.step,
         )
-        train_activity, train_time = self.epoch_nll / self.epoch_steps
-        print(
-            f'Epoch {epoch:>{len(str(self.epochs))}}/{self.epochs}  '
-            f'train NLL {train_activity:.4f} + {train_time:.4f}  '
-            f'validation NLL {record.activity_nll:.4f} + {record.time_nll:.4f}  '
-            f'teacher forcing {teacher_forcing:.2f}  '
-            f'{console.duration(training_seconds)} training, '
-            f'{console.duration(validation_seconds)} validating',
-            flush=True,
-        )
-        for sampling in dropout.Sampling:
-            if f'{sampling}/joint/kernel_score' not in record.metrics:
-                continue
-            print(
-                f'  {sampling:<13}  '
-                + '  '.join(
-                    f'{name} {record.metrics[f"{sampling}/{name}"]:.4f}'
-                    for name in (
-                        'joint/kernel_score',
-                        'activity/kernel_score',
-                        'suffix_length/crps',
-                        'remaining_time/crps_days',
-                        'conformance/sample_rate',
-                    )
-                ),
-                flush=True,
-            )
         if record.improved:
             checkpoint.save(
                 directory=self.directory,
@@ -198,8 +171,24 @@ class TrainingHooks:
                 model_config=self.model_config,
             )
             self.best_epoch = epoch
-            self.best_nll = record.activity_nll + record.time_nll
-            print('  lowest validation NLL so far, checkpoint saved', flush=True)
+            self.best_nll = validation_nll
+        # The epoch's time without pseval, which its own line reports.
+        epoch_seconds = time.perf_counter() - self.epoch_started - record.metrics_seconds
+        train_nll = self.epoch_nll.sum() / self.epoch_steps
+        print(
+            f'Epoch {epoch:>{len(str(self.epochs))}}/{self.epochs}  '
+            f'train {train_nll:.4f}  val {validation_nll:.4f}  {console.duration(epoch_seconds)}',
+            flush=True,
+        )
+        if record.metrics:
+            kernel_scores = '  '.join(
+                f'{sampling} kernel {record.metrics[f"joint/{sampling}/kernel_score"]:.4f}'
+                for sampling in dropout.Sampling
+            )
+            print(
+                f'  pseval  {kernel_scores}  scoring {console.duration(record.metrics_seconds)}',
+                flush=True,
+            )
         self.epoch = epoch
         self.epoch_nll = np.zeros(2)
         self.epoch_steps = 0
@@ -221,8 +210,13 @@ def main(config: TrainConfig) -> None:
     Args:
         config: The composed stage configuration.
     """
+    # Hydra's logging lets through a line for every request the Hub client sends, through
+    # either major version of httpx.
+    for logger in ('httpx', 'httpx2'):
+        logging.getLogger(logger).setLevel(logging.WARNING)
     setup: setup_lib.Setup = omegaconf.OmegaConf.to_object(config.setup)
     directory = pathlib.Path(config.output_dir)
+    choices = hydra_config.HydraConfig.get().runtime.choices
     console.banner(
         title='Training a suffix network',
         fields={
@@ -243,8 +237,9 @@ def main(config: TrainConfig) -> None:
             f'{setup.optimizer.weight_decay}',
             'teacher forcing': f'{setup.teacher_forcing.start} to {setup.teacher_forcing.end} '
             f'over the first {setup.teacher_forcing.fraction:.0%} of the epochs',
-            'metrics': f'pseval validation every {setup.metrics_interval} epochs, '
-            f'{setup.validation_samples} suffixes per prefix',
+            'metrics': f'pseval validation every {setup.metrics_interval} epochs, on '
+            f'{setup.validation_prefixes:,} validation prefixes with '
+            f'{setup.validation_samples} suffixes each',
         },
     )
     torch.manual_seed(config.seed)
@@ -297,9 +292,23 @@ def main(config: TrainConfig) -> None:
         project=config.wandb.project,
         mode=config.wandb.mode,
         name='/'.join(directory.parts[-3:]),
+        group=f'{config.task.name}/{directory.parts[-2]}',
+        job_type='train',
+        tags=[
+            config.task.name,
+            choices['model/backbone'],
+            choices['model/activity_head'],
+            choices['setup'],
+            f'seed_{config.seed}',
+        ],
         dir=directory,
         config=omegaconf.OmegaConf.to_container(cfg=config, resolve=True),
     )
+    # The per-epoch panels plot against the epoch; the lowest validation NLL selects the weights.
+    run.define_metric(name='epoch')
+    run.define_metric(name='val/*', step_metric='epoch')
+    run.define_metric(name='validation_*', step_metric='epoch')
+    run.define_metric(name='val/total', step_metric='epoch', summary='min')
     print(f'Logging to {run.url or config.wandb.mode}', flush=True)
     validator = validation.Validator(
         task=task,

@@ -33,15 +33,21 @@ stage before, so `generate` and `score` read the task and the network from the d
 
 Every stage prints to the terminal through `suffix_uncertainty.console`: a banner of the settings
 it runs under, each setup step with its duration, then its progress. `train.py` prints one line per
-epoch, with the train and validation NLL of activity and time, and the headline pseval metrics of
-both `Sampling` values on epochs that run them. `score.py` ends with the mean of every metric.
+epoch, with the train and validation NLL summed over activity and time and how long the epoch
+took, and on epochs that run pseval a second line with `joint/kernel_score` under both `Sampling`
+values and how long pseval took. `score.py` ends with the mean of every metric.
 
-`train.py` logs to Weights & Biases, in a run named after its output directory:
+`train.py` logs to Weights & Biases, in a run named after its output directory, grouped by
+`<task>/<network>`, and tagged with the task, backbone, activity head, setup, and seed:
 
 - `train/{total,activity,time,penalty,learning_rate}` every step, and `train/teacher_forcing`;
-- `validation/nll/{activity,time}`, the selection NLL, every epoch;
-- `validation/<sampling>/<group>/<metric>`, pseval's validation metrics, every `metrics_interval`
-  epochs.
+- `val/{activity,time,total}`, the validation NLL, every epoch; the lowest `val/total` selects the
+  weights;
+- `validation_<group>/<sampling>/<metric>`, pseval's validation metrics on a seeded subset of
+  `validation_prefixes` validation prefixes, every `metrics_interval` epochs, so each metric
+  group is one W&B section holding both samplings.
+
+The `val/` and `validation_` panels plot against `epoch`.
 
 ## Launching
 

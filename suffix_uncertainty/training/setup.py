@@ -94,6 +94,9 @@ class Setup:
         min_relative_improvement: The share of the best validation NLL a new one must improve
             on to count as significant.
         validation_samples: The suffixes per validation prefix `pseval.validate` samples.
+        validation_prefixes: The validation prefixes `pseval.validate` scores, the same seeded
+            subset on every run; the NLL reads the whole validation split.
+        score_batch_size: The forecasts per signature kernel solve of `pseval.validate`.
         metrics_interval: The epochs between two runs of `pseval.validate`.
     """
 
@@ -108,4 +111,6 @@ class Setup:
     patience: int
     min_relative_improvement: float
     validation_samples: int
+    validation_prefixes: int
+    score_batch_size: int
     metrics_interval: int

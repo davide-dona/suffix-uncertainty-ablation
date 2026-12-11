@@ -2,3 +2,7 @@
 grad_clip_norm: 1.0
 min_relative_improvement: 0.005
 validation_samples: 32
+# Set per task in setup/task/<setup>_<task>.yaml.
+validation_prefixes: ???
+# Small, so the signature kernels fit beside the memory of other runs on the same GPU.
+score_batch_size: 64

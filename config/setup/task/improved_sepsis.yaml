@@ -8,3 +8,5 @@ batch_size: 256
 epochs: 250
 patience: 50
 metrics_interval: 5
+# The validation prefixes pseval scores, as in diffusion-probabilistic-suffix.
+validation_prefixes: 2000

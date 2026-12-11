@@ -2,3 +2,5 @@
 optimizer:
   lr: 1.0e-5
 batch_size: 128
+# The validation prefixes pseval scores, as in diffusion-probabilistic-suffix.
+validation_prefixes: 2000

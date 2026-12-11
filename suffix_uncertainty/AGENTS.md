@@ -31,9 +31,10 @@ Read [`models/AGENTS.md`](models/AGENTS.md) before working on models.
   learning rate set from the schedule every step. Validation, logging, checkpointing, and early
   stopping happen in the hooks the train script passes in.
 - Training is counted in epochs, with one validation after each. The validation NLL, teacher
-  forced with masks off, alone selects the checkpoint and stops training early. pseval's
-  validation metrics run under both `Sampling` values every `metrics_interval` epochs and are
-  reported only.
+  forced with masks off, reads the whole validation split and alone selects the checkpoint and
+  stops training early. pseval's validation metrics run under both `Sampling` values every
+  `metrics_interval` epochs, on a subset of `validation_prefixes` prefixes drawn from the run's
+  seed, and are reported only.
 - Teacher forcing draws one flag per decoder step, shared by the batch. A step that is not forced
   reads the most likely token and the mean time predicted at the step before.
 
