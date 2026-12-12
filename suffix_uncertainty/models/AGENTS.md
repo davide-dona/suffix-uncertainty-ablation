@@ -9,13 +9,17 @@ A `SuffixNetwork` composes five parts, each built from configuration with `_targ
 | `PrefixEmbedding` | Embeds every channel of a prefix event. |
 | `SuffixEmbedding` | Embeds the activity token and time a decoder step reads. |
 | backbone | Encodes the prefix and decodes the suffix: `LSTMBackbone` or `TransformerBackbone`. |
-| activity head | Predicts the next activity: `SoftmaxHead` or `HeteroscedasticHead`, the aleatoric switch. |
+| activity head | Predicts the next activity: `SoftmaxHead` or `HeteroscedasticHead` of `activity_heads/`, the aleatoric switch. Both implement the `ActivityHead` protocol of `activity_heads/base.py`. |
 | `TimeHead` | A Gaussian over the encoded time before the next event, in every model. |
 
 The decoder starts from the last prefix event and emits one event per step until EOS. Every
 backbone implements the `Backbone` protocol of `backbones/base.py`, so the network never branches
 on the architecture: `decode` runs every teacher-forced step at once, and `start` and `step`
 decode one step at a time. Both paths must give the same features.
+
+Each backbone is a subpackage of `backbones/` with one layout: a module per building block,
+`dropout_masks.py` for the masks of every dropout site, and `backbone.py` for the class that
+implements the protocol.
 
 The loss is the mean activity NLL plus the mean time NLL plus `weight_penalty` times the sum of the
 squared parameters, all computed by `SuffixNetwork.loss`.

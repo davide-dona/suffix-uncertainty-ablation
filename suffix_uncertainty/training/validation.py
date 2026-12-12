@@ -6,7 +6,7 @@ import pseval
 import torch
 from torch.utils import data as torch_data
 
-from suffix_uncertainty.data import codec as codec_lib
+from suffix_uncertainty.data.encoding import codec as codec_lib
 from suffix_uncertainty.models import adapter, dropout, network
 from suffix_uncertainty.training import setup as setup_lib
 

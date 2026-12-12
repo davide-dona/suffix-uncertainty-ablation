@@ -20,7 +20,7 @@ activity_head:
   width: ${..prefix_embedding.width}
 # The log-variance bounds of the U-ED-LSTM code, for times as for activity logits.
 time_head:
-  _target_: suffix_uncertainty.models.heads.TimeHead
+  _target_: suffix_uncertainty.models.time_head.TimeHead
   width: ${..prefix_embedding.width}
   min_log_variance: -6.0
   max_log_variance: 6.0
