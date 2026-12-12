@@ -91,8 +91,8 @@ class Setup:
         weight_penalty: The weight of the sum of the squared parameters in the loss.
         grad_clip_norm: The largest norm of the gradient, which is rescaled when longer.
         patience: The validations without a significant improvement that stop training.
-        min_relative_improvement: The share of the best validation NLL a new one must improve
-            on to count as significant.
+        min_relative_improvement: The share by which the validation NLL must fall below its value
+            at the last significant improvement to count as the next one.
         validation_samples: The suffixes per validation prefix `pseval.validate` samples.
         validation_prefixes: The validation prefixes `pseval.validate` scores, the same seeded
             subset on every run; the NLL reads the whole validation split.
