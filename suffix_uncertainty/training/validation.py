@@ -159,6 +159,9 @@ class Validator:
         self.seed = seed
         self.device = device
         self.best = math.inf
+        # The NLL of the last significant improvement. It stays behind `best` while the NLL falls
+        # in small steps, so steps that add up to a significant improvement count as one.
+        self.reference = math.inf
         self.validations_without_improvement = 0
 
     @property
@@ -190,8 +193,9 @@ class Validator:
         nll = activity_nll + time_nll
         if not math.isfinite(nll):
             raise ValueError(f'The validation NLL is {nll} after epoch {epoch}')
-        margin = abs(self.best) * self.setup.min_relative_improvement
-        if math.isinf(self.best) or self.best - nll > margin:
+        margin = abs(self.reference) * self.setup.min_relative_improvement
+        if math.isinf(self.reference) or self.reference - nll > margin:
+            self.reference = nll
             self.validations_without_improvement = 0
         else:
             self.validations_without_improvement += 1
